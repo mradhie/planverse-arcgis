@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PLANVERSE AI — ArcGIS sign-in</title>
+<script>
+  // ArcGIS Maps SDK for JavaScript 4.x OAuth popup callback.
+  function loadHandler() {
+    if (opener) {
+      if (location.hash) {
+        if (typeof opener.require === 'function' && opener.require('esri/kernel')) {
+          opener.require('esri/kernel').id.setOAuthResponseHash(location.hash);
+        } else {
+          opener.dispatchEvent(new CustomEvent('arcgis:auth:hash', { detail: location.hash }));
+        }
+        close();
+      } else if (location.search) {
+        opener.dispatchEvent(new CustomEvent('arcgis:auth:location:search', { detail: location.search }));
+        close();
+      }
+    } else {
+      close();
+    }
+  }
+</script>
+</head>
+<body onload="loadHandler();">Signing in…</body>
+</html>
