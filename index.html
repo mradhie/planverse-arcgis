@@ -6,7 +6,12 @@
 <title>PLANVERSE AI — Spatial Planning Intelligence (ArcGIS edition)</title>
 <meta name="description" content="PLANVERSE AI — GeoAI spatial planning: live ArcGIS Living Atlas data, LLM-assisted AHP, spatial MCDA and AI-optimized development scenarios, fully in the browser.">
 <link rel="stylesheet" href="https://js.arcgis.com/4.32/esri/themes/dark/main.css">
-<link rel="stylesheet" href="assets/css/style.css?v=30">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;1,400&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/css/style.css?v=32">
+<link rel="stylesheet" href="assets/css/atlas.css?v=32">
+<link rel="stylesheet" href="assets/css/app-theme.css?v=32">
+<meta name="theme-color" content="#061a22">
 <style>
   /* ArcGIS edition tweaks */
   #map { background: #0b1220; }
@@ -18,16 +23,38 @@
 </style>
 </head>
 <body>
+<div id="welcome" class="hidden" role="dialog" aria-modal="true" aria-labelledby="wl-title">
+  <div class="wl-card">
+    <button class="wl-close" id="wl-close" aria-label="Close">✕</button>
+    <div class="pv-kicker">GeoAI spatial planning · ArcGIS Living Atlas</div>
+    <h1 id="wl-title" class="pv-display">Plan the site <br><span class="pv-grad-text">before it is built.</span></h1>
+    <p class="lead">PLANVERSE AI reads the land with live Esri data, predicts what a proposed development will change, weighs nine sustainability indicators with an AI-assisted AHP and proposes a greener, optimized layout — all in your browser.</p>
+    <div class="wl-steps">
+      <div class="wl-step"><span class="n">01 · DRAW</span><b>Draw a site</b><span>Any polygon, anywhere. Area and buffer are automatic.</span></div>
+      <div class="wl-step"><span class="n">02 · READ</span><b>Read the land</b><span>Sentinel-2 land cover, WorldPop, World Elevation, OSM, ERA5.</span></div>
+      <div class="wl-step"><span class="n">03 · PREDICT</span><b>Test a proposal</b><span>See green loss, heat, runoff, traffic and carbon change.</span></div>
+      <div class="wl-step"><span class="n">04 · OPTIMIZE</span><b>Let AI improve it</b><span>AHP + spatial MCDA score, then an optimized scenario.</span></div>
+    </div>
+    <div class="wl-actions">
+      <button class="pv-btn pv-btn-primary" id="wl-sample">▶ Try the sample site (Putrajaya)</button>
+      <button class="pv-btn pv-btn-glass" id="wl-draw">✎ Draw my own site</button>
+      <a class="pv-btn pv-btn-glass" href="story.html">Read the story →</a>
+      <a class="pv-btn pv-btn-glass" href="dashboard.html">Dashboard →</a>
+    </div>
+    <div class="wl-foot">ESRI YOUNG SCHOLARS AWARD · MALAYSIA</div>
+    <svg class="pv-waves" viewBox="0 0 1200 120" preserveAspectRatio="none" height="110" width="100%" aria-hidden="true"><path d="M0 60 C 200 20 400 100 600 60 S 1000 20 1200 60 V120 H0Z" fill="rgba(31,134,163,.22)"/><path d="M0 80 C 250 50 450 115 700 80 S 1050 55 1200 85 V120 H0Z" fill="rgba(110,231,183,.10)"/></svg>
+  </div>
+</div>
 <div id="app">
 
   <header id="topbar">
-    <div class="brand">
-      <div class="brand-logo">PV</div>
-      <div class="brand-text">
-        <span class="brand-name">PLANVERSE <span class="ai">AI</span></span>
-        <span class="brand-sub">Spatial Planning Intelligence · ArcGIS edition</span>
-      </div>
-    </div>
+    <a class="pv-brand" href="story.html" title="PLANVERSE AI — the story">
+      <span class="pv-logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="pvg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#7dd3fc"/></linearGradient></defs><path d="M3 8.5 12 4l9 4.5-9 4.5z" fill="url(#pvg)"/><path d="M3 12.5l9 4.5 9-4.5" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="M3 16.2l9 4.5 9-4.5" stroke="#3ea2bc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg></span>
+      <span><span class="pv-brand-name">PLANVERSE <span class="ai">AI</span></span><br><span class="pv-brand-sub">GeoAI · ArcGIS</span></span>
+    </a>
+    <nav class="pv-nav" aria-label="Site">
+      <a href="index.html" class="on">Analysis</a><a href="story.html">Story</a><a href="dashboard.html">Dashboard</a>
+    </nav>
     <div class="live-chip" id="live-chip"><span class="dot"></span> LIVE · ARCGIS LIVING ATLAS</div>
     <div class="project-box">
       <input id="project-name" type="text" placeholder="Project name…" value="Residential Development — Site A">
@@ -54,6 +81,7 @@
       <li data-step="score" class="s-step"><i>7</i>SCORE</li>
       <li data-step="optimize" class="s-step"><i>8</i>OPTIMIZE</li>
     </ol>
+    <div id="step-progress"></div>
   </div>
 
   <main id="main">
@@ -126,19 +154,20 @@
 <!-- ArcGIS Maps SDK for JavaScript -->
 <script src="https://js.arcgis.com/4.32/"></script>
 <!-- PLANVERSE: engines run 100% in the browser -->
-<script src="assets/js/config.js?v=30"></script>
-<script src="assets/js/core/util.js?v=30"></script>
-<script src="assets/js/core/providers.js?v=30"></script>
-<script src="assets/js/core/species.js?v=30"></script>
-<script src="assets/js/core/engines.js?v=30"></script>
-<script src="assets/js/api.js?v=30"></script>
-<script src="assets/js/charts.js?v=30"></script>
-<script src="assets/js/map.js?v=30"></script>
-<script src="assets/js/globe3d.js?v=30"></script>
-<script src="assets/js/agol.js?v=30"></script>
-<script src="assets/js/ui.js?v=30"></script>
-<script src="assets/js/app.js?v=30"></script>
-<script src="assets/js/export.js?v=30"></script>
+<script src="assets/js/config.js?v=32"></script>
+<script src="assets/js/core/util.js?v=32"></script>
+<script src="assets/js/core/providers.js?v=32"></script>
+<script src="assets/js/core/species.js?v=32"></script>
+<script src="assets/js/core/engines.js?v=32"></script>
+<script src="assets/js/api.js?v=32"></script>
+<script src="assets/js/charts.js?v=32"></script>
+<script src="assets/js/map.js?v=32"></script>
+<script src="assets/js/globe3d.js?v=32"></script>
+<script src="assets/js/agol.js?v=32"></script>
+<script src="assets/js/snapshot.js?v=32"></script>
+<script src="assets/js/ui.js?v=32"></script>
+<script src="assets/js/app.js?v=32"></script>
+<script src="assets/js/export.js?v=32"></script>
 <script>
 window.addEventListener('error', (e) => {
   const el = document.getElementById('js-error-banner');

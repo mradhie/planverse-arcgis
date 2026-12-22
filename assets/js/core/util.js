@@ -92,8 +92,23 @@
     let areaHa = Number(aoi.area_ha) || 0;
     let perimeterM = Number(aoi.perimeter_m) || 0;
     const [w, s, e, n] = bbox;
-    if (areaHa <= 0) areaHa = Math.abs(e - w) * Math.abs(n - s) * 111320 * 111320 * Math.cos(((s + n) / 2) * DEG) / 10000;
-    if (perimeterM <= 0) perimeterM = 2 * (Math.abs(e - w) + Math.abs(n - s)) * 111320;
+    // fallbacks when the client did not send them: polygon area / perimeter
+    // on a local equirectangular projection (accurate to <0.5% at site scale)
+    const kx = 111320 * Math.cos(((s + n) / 2) * DEG), ky = 110574;
+    if (areaHa <= 0 || perimeterM <= 0) {
+      let a = 0, p = 0;
+      for (const ring of aoi.rings) {
+        const pts = ring.map(pt => [Number(pt.lng ?? pt[0]) * kx, Number(pt.lat ?? pt[1]) * ky]);
+        let ra = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+          ra += x1 * y2 - x2 * y1; p += Math.hypot(x2 - x1, y2 - y1);
+        }
+        a += Math.abs(ra);
+      }
+      if (areaHa <= 0) areaHa = a / 2 / 10000;
+      if (perimeterM <= 0) perimeterM = p;
+    }
     return { rings: aoi.rings, bbox, centroid, area_ha: r2(areaHa, 2), perimeter_m: r2(perimeterM, 1) };
   }
 

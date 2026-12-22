@@ -49,6 +49,8 @@ const App = (() => {
     if (!STEPS.includes(step)) return;
     state.step = step;
     UI.stepActive(step);
+    const prog = document.getElementById('step-progress');
+    if (prog) prog.style.width = (Math.min(8, STEPS.indexOf(step) + 1) / 8 * 100) + '%';
     UI.sidebarDraw(state.aoi, step);
     renderPanel();
   }
@@ -315,6 +317,7 @@ const App = (() => {
       gotoStep('score');
       markStepsDone(['score', 'optimize']);
       gotoStep('optimize');
+      saveSnapshot();
     } catch (e) {
       alert('Scoring error: ' + e.message);
     } finally {
@@ -338,12 +341,50 @@ const App = (() => {
       }, 'NBS SIMULATION', 'Calculating tree species, carbon storage potential for reserved green area…');
       state.done.add('nbs');
       gotoStep('nbs');
+      saveSnapshot();
       markStepsDone(['nbs']);
     } catch (e) {
       alert('NBS simulation error: ' + e.message);
     } finally {
       state.busy = false;
     }
+  }
+
+  /** Keep the latest run for the Dashboard / Story pages (this browser only). */
+  function saveSnapshot() {
+    try {
+      const snap = PVSnapshot.build(state, document.getElementById('project-name').value);
+      if (snap) PVSnapshot.save(snap);
+    } catch (e) { console.warn('[snapshot]', e); }
+  }
+
+  // Putrajaya Presint 16 — the sample site used by the Story and Dashboard
+  const SAMPLE_SITE = [[2.9015, 101.6965], [2.9012, 101.7036], [2.9061, 101.7049], [2.9089, 101.7011], [2.9083, 101.6961]];
+
+  /** One-click demo: sample AOI → full pipeline with a typical proposal. */
+  async function runSample() {
+    resetAll();
+    document.getElementById('project-name').value = 'Putrajaya Presint 16 — Residential Proposal';
+    PVMap.addTestPolygon(SAMPLE_SITE);
+    await new Promise(r => PVMap.whenReady(() => setTimeout(r, 400)));
+    if (!state.aoi) return;
+    await runAnalysis();
+  }
+
+  function initWelcome() {
+    const wl = document.getElementById('welcome');
+    if (!wl) return;
+    const params = new URLSearchParams(location.search);
+    const close = () => { wl.classList.add('hidden'); try { localStorage.setItem('pv_welcomed', '1'); } catch (e) {} };
+    document.getElementById('wl-close').onclick = close;
+    document.getElementById('wl-draw').onclick = () => { close(); PVMap.enableDraw(); };
+    document.getElementById('wl-sample').onclick = () => { close(); runSample(); };
+    wl.addEventListener('click', (e) => { if (e.target === wl) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wl.classList.contains('hidden')) close(); });
+    if (params.get('site') === 'sample') { runSample(); return; }
+    let seen = false;
+    try { seen = !!localStorage.getItem('pv_welcomed'); } catch (e) {}
+    if (!seen || params.get('welcome') === '1') wl.classList.remove('hidden');
   }
 
   function readUserInputs() {
@@ -566,10 +607,11 @@ const App = (() => {
     UI.sidebarDraw(null, 'draw');
     UI.stepActive('draw');
     UI.overlay(false);
+    initWelcome();
   }
 
   return {
-    init, stepStatus, runAnalysis, predict, weigh, scoreAndOptimize, readUserInputs,
+    init, stepStatus, runAnalysis, runSample, predict, weigh, scoreAndOptimize, readUserInputs,
     getUser: () => state.user,
     get state() { return state; },
   };

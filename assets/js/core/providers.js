@@ -266,18 +266,23 @@
   // queued one at a time and retried with back-off on 429 / 504.
   let overpassChain = Promise.resolve();
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const OVERPASS_BUDGET_MS = 80000;   // give up (and continue without OSM) after this
   async function overpassOnce(query) {
     let lastErr = null;
+    const deadline = Date.now() + OVERPASS_BUDGET_MS;
     for (let attempt = 0; attempt < 3; attempt++) {
       for (const ep of OVERPASS) {
+        const left = deadline - Date.now();
+        if (left < 3000) throw new Error('Overpass timed out after ' + Math.round(OVERPASS_BUDGET_MS / 1000) + ' s' + (lastErr ? ' (' + lastErr.message + ')' : ''));
         try {
           return await fetchJson(ep, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: 'data=' + encodeURIComponent(query),
-          }, 95000);
+          }, Math.min(40000, left));
         } catch (e) { lastErr = e; }
       }
+      if (deadline - Date.now() < 8000) break;
       if (!/429|504|503|Too Many|timeout|abort/i.test(String(lastErr && lastErr.message))) break;
       await sleep(4000 * (attempt + 1));
     }

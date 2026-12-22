@@ -11,6 +11,20 @@ files that can be hosted free (for example on GitHub Pages) and embedded in
 > spatial MCDA + statutory constraints → PLANVERSE score → AI-optimized
 > scenario (STATE 2) → NBS tree planting → publish to ArcGIS Online.
 
+## Three pages
+
+| Page | What it is |
+|---|---|
+| `index.html` | **Analysis**: the 8-step tool. First visit shows a welcome card; `?site=sample` runs the Putrajaya case study automatically. |
+| `story.html` | **Story**: a scrollytelling page (EN / BM) over a full-screen ArcGIS map. It covers built-up growth 2017→2024 measured live from Living Atlas land cover, the site, State 0, WorldPop population, the proposal, AHP weights, the MCDA score and the AI-optimized plan. A *Try it yourself* chapter runs the real engines on sliders. Deep links work, e.g. `story.html#ch-explore`. |
+| `dashboard.html` | **Dashboard**: KPI cards, an ArcGIS map with current / proposed / optimized / suitability views and click-to-isolate classes, an indicator table for the three states, AHP weights, suitability mix, recommendations, NBS and data sources. It can be printed or saved as PDF. |
+
+Story and Dashboard read `assets/data/sample.json` (a real run for Putrajaya
+Presint 16). After a visitor runs their own analysis, the tool saves a
+snapshot in their browser; `dashboard.html?src=last` and
+`story.html?src=last` then show that run instead. To rebuild the sample, run
+`node tools/make-sample.js`.
+
 ## Esri technology used
 
 | Part | Esri technology |
@@ -43,7 +57,12 @@ assets/js/map.js        ArcGIS 2D map (PVMap)
 assets/js/globe3d.js    ArcGIS 3D scene (Globe3D)
 assets/js/agol.js       GeoJSON export + Publish to ArcGIS Online
 assets/js/ui.js, app.js, charts.js, export.js   UI, workflow, charts, Excel/PDF export
+assets/js/snapshot.js   compact run snapshot shared by the tool, Story and Dashboard
+assets/js/story.js, dashboard.js   Story and Dashboard pages
+assets/css/atlas.css    shared design tokens (navy / teal / sand, Space Grotesk, Inter, JetBrains Mono)
+assets/data/sample.json case-study run used by Story and Dashboard
 tools/node-test.js      headless end-to-end test against the live services
+tools/make-sample.js    rebuilds assets/data/sample.json
 ```
 
 ## Deploy on GitHub Pages (free, public URL)
@@ -92,7 +111,8 @@ layer*.
 ## Embed in ArcGIS StoryMaps / Experience Builder
 
 - **StoryMaps:** *Add block → Embed → paste the GitHub Pages URL*, and choose
-  "Embed" (interactive), not "Card".
+  "Embed" (interactive), not "Card". `story.html` and `dashboard.html`
+  can be embedded the same way.
 - **Experience Builder:** add an *Embed* widget with the URL.
 - **Dashboards:** use the published Web Map / layers (map element, indicators
   on `score_overall`, serial chart on the `*_before / *_after / *_opt` fields).

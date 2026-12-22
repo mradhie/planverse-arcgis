@@ -166,10 +166,22 @@ const PVMap = (() => {
       toMerc(lng - dLng / 2, lat + dLat / 2),
     ];
   }
-  function stepDeg(cells, stepM) {
+  /** Grid spacing in degrees, measured from the cell centres (so cells tile exactly). */
+  function gridSpacing(cells, stepM) {
     const meanLat = cells.reduce((a, c) => a + c.lat, 0) / Math.max(1, cells.length);
-    return { dLat: stepM / 111320.0, dLng: stepM / (111320.0 * Math.cos(meanLat * Math.PI / 180)) };
+    const fb = { dLat: stepM / 111320.0, dLng: stepM / (111320.0 * Math.cos(meanLat * Math.PI / 180)) };
+    const mode = (vals, guess) => {
+      const u = [...new Set(vals.map(v => Math.round(v * 1e7)))].sort((a, b) => a - b);
+      const hist = new Map();
+      for (let i = 1; i < u.length; i++) { const d = u[i] - u[i - 1]; if (d > guess * 1e7 * 0.5 && d < guess * 1e7 * 1.5) hist.set(d, (hist.get(d) || 0) + 1); }
+      let best = null, n = 0;
+      hist.forEach((c, d) => { if (c > n) { n = c; best = d; } });
+      return best ? best / 1e7 : guess;
+    };
+    if (cells.length < 4) return fb;
+    return { dLat: mode(cells.map(c => c.lat), fb.dLat), dLng: mode(cells.map(c => c.lng), fb.dLng) };
   }
+  function stepDeg(cells, stepM) { return gridSpacing(cells, stepM); }
   // geodesic area / length — same formulas as turf (used by the Leaflet version)
   function ringAreaM2(ring) {
     let area = 0;
@@ -300,12 +312,12 @@ const PVMap = (() => {
   function loadModules() {
     const names = ['Map', 'views/MapView', 'Basemap', 'layers/TileLayer', 'layers/GraphicsLayer', 'layers/FeatureLayer',
       'layers/ElevationLayer', 'Graphic', 'widgets/Sketch', 'widgets/Swipe', 'widgets/ScaleBar', 'widgets/Home',
-      'geometry/Multipoint', 'geometry/Extent'];
+      'geometry/Multipoint', 'geometry/Extent', 'geometry/geometryEngine'];
     return new Promise((resolve, reject) => {
       if (typeof window.require !== 'function') { reject(new Error('ArcGIS Maps SDK failed to load')); return; }
       window.require(names.map(n => 'esri/' + n), (...mods) => {
         const keys = ['Map', 'MapView', 'Basemap', 'TileLayer', 'GraphicsLayer', 'FeatureLayer', 'ElevationLayer', 'Graphic',
-          'Sketch', 'Swipe', 'ScaleBar', 'Home', 'Multipoint', 'Extent'];
+          'Sketch', 'Swipe', 'ScaleBar', 'Home', 'Multipoint', 'Extent', 'geometryEngine'];
         resolve(Object.fromEntries(keys.map((k, i) => [k, mods[i]])));
       }, reject);
     });
@@ -438,7 +450,7 @@ const PVMap = (() => {
       if (L.runoff) items.push(rampItems('PEAK RUNOFF (C)', RUNOFF_RAMP));
       for (const k of HL_PRIORITY) if (L[k]) items.push(single({ green: 'Green coverage', impervious: 'Impervious surface', agriculture: 'Agriculture / food', water: 'Water bodies', tree: 'Tree canopy' }[k], HL_COLORS[k]));
       if (L.landcover) items.push(Object.entries(LC_COLORS).map(([k, c]) => single(k, c)).join(''));
-      if (L.buffer) items.push(single('Analysis buffer circle', '#a78bfa'));
+      if (L.buffer) items.push(single('Analysis buffer', '#a78bfa'));
     }
     el.innerHTML = `<div style="font-weight:700;margin-bottom:5px;letter-spacing:.8px">${title}</div>` + items.join('') +
       '<div class="hint" style="margin-top:6px;font-size:10px">Click any cell for its attributes</div>';
@@ -507,7 +519,7 @@ const PVMap = (() => {
       ['agriculture', 'Agriculture / food'], ['water', 'Water bodies'], ['tree', 'Tree canopy'],
       ['slope', 'Slope (%)'], ['elevation', 'Elevation (m)'], ['transit', 'Transit access'],
       ['uhi', 'UHI / heat'], ['runoff', 'Peak runoff potential'], ['traffic', 'Traffic exposure (expert class)'],
-      ['constraints', 'Planning constraints'], ['buffer', 'Analysis buffer circle'],
+      ['constraints', 'Planning constraints'], ['buffer', 'Analysis buffer'],
     ];
     panel.innerHTML = defs.map(([k, label]) => `
       <label class="ly-row"><input type="checkbox" data-ly="${k}" ${state.layers[k] ? 'checked' : ''}><span class="ck"></span>${label}</label>`).join('');
@@ -546,11 +558,19 @@ const PVMap = (() => {
     if (!(state.bufferM > 0)) return;
     const a = collectAoi();
     if (!a) return;
+    // buffer = band of width bufferM around the AOI boundary (as the engines measure it)
+    let geom = null;
+    try {
+      const polys = aoiLayer.graphics.toArray().map(g => g.geometry).filter(Boolean);
+      const buf = M.geometryEngine.geodesicBuffer(polys, state.bufferM, 'meters', true);
+      geom = Array.isArray(buf) ? buf[0] : buf;
+    } catch (e) { geom = null; }
+    if (!geom) geom = { type: 'polygon', rings: [geodesicCircle(a.centroid.lat, a.centroid.lng, state.bufferM)], spatialReference: SR };
     bufferCircleLayer.add(new M.Graphic({
-      geometry: { type: 'polygon', rings: [geodesicCircle(a.centroid.lat, a.centroid.lng, state.bufferM)], spatialReference: SR },
+      geometry: geom,
       symbol: { type: 'simple-fill', color: [0, 0, 0, 0], outline: { color: '#a78bfa', width: 2, style: 'dash' } },
       attributes: { name: `Analysis buffer ${state.bufferM} m` },
-      popupTemplate: { title: '{name}', content: 'Cells inside this circle (AOI excluded) are included in every indicator.' },
+      popupTemplate: { title: '{name}', content: 'Cells inside this buffer (AOI excluded) are included in every indicator.' },
     }));
   }
   function setAnalysisBuffer(m) { state.bufferM = +m || 0; whenReady(drawBufferCircle); }
@@ -625,7 +645,11 @@ const PVMap = (() => {
   }
   function fitAoi() {
     whenReady(() => {
-      if (aoiLayer.graphics.length) view.goTo({ target: aoiLayer.graphics.toArray(), padding: 60 }).catch(() => {});
+      const gs = aoiLayer.graphics.toArray().filter(g => g.geometry && g.geometry.extent);
+      if (!gs.length) return;
+      let ext = gs[0].geometry.extent.clone();
+      gs.slice(1).forEach(g => { ext = ext.union(g.geometry.extent); });
+      view.goTo(ext.expand(1.35), { duration: 900 }).catch(() => {});
     });
   }
   function flyTo(lat, lng, bbox, zoom = 15) {

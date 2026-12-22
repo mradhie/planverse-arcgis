@@ -1,0 +1,106 @@
+/* PLANVERSE AI — "Atlas" design system (shared by app, story, dashboard)
+ * Deep navy / teal water, sand paper, mint→sky accent gradient.
+ * Display: Space Grotesk · Body: Inter · Labels: JetBrains Mono · Editorial: Newsreader
+ */
+:root {
+  --pv-navy-950: #04121a;
+  --pv-navy-900: #061a22;
+  --pv-navy-850: #07182b;
+  --pv-navy-800: #0b2530;
+  --pv-navy-700: #123844;
+  --pv-navy-600: #18495a;
+  --pv-teal-600: #156d88;
+  --pv-teal-500: #1f86a3;
+  --pv-teal-400: #3ea2bc;
+  --pv-teal-300: #71c0d4;
+  --pv-teal-200: #a8dbe6;
+  --pv-mint: #a7f3d0;
+  --pv-mint-strong: #6ee7b7;
+  --pv-sky: #7dd3fc;
+  --pv-sand: #f4f2ec;
+  --pv-sand-2: #ebe7dc;
+  --pv-line: #e3e0d7;
+  --pv-ink: #0b2530;
+  --pv-ink-2: #3f5560;
+  --pv-ink-3: #6b7f88;
+  --pv-coral: #f87171;
+  --pv-amber: #fbbf24;
+  --pv-good: #34d399;
+  /* state series (validated: dataviz skill, light #fff / dark #0b2530) */
+  --pv-s-cur: #338ced; --pv-s-dev: #e76624; --pv-s-opt: #00a888;
+  --pv-s-cur-l: #257de0; --pv-s-dev-l: #f47230; --pv-s-opt-l: #00b894;
+  --pv-grad: linear-gradient(90deg, var(--pv-mint) 0%, var(--pv-sky) 100%);
+  --pv-font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --pv-font-sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --pv-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --pv-font-serif: Newsreader, Georgia, serif;
+  --pv-shadow: 0 1px 2px rgba(11, 37, 48, .06), 0 8px 28px rgba(11, 37, 48, .08);
+  --pv-shadow-dark: 0 18px 50px rgba(0, 0, 0, .45);
+}
+
+.pv-kicker {
+  font-family: var(--pv-font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: .32em; text-transform: uppercase; color: var(--pv-teal-300);
+}
+.pv-grad-text { background: var(--pv-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pv-display { font-family: var(--pv-font-display); font-weight: 700; letter-spacing: -.025em; line-height: 1.02; }
+.pv-mono { font-family: var(--pv-font-mono); }
+.pv-num { font-family: var(--pv-font-display); font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -.02em; }
+
+/* brand lockup (logo card like the reference) */
+.pv-brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; }
+.pv-logo {
+  width: 36px; height: 36px; border-radius: 10px; flex: 0 0 auto;
+  background: radial-gradient(120% 120% at 20% 10%, #1f86a3 0%, #0b2530 70%);
+  display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(168, 219, 230, .25);
+}
+.pv-logo svg { width: 24px; height: 24px; }
+.pv-brand-name { font-family: var(--pv-font-display); font-weight: 700; font-size: 16px; letter-spacing: -.01em; line-height: 1.05; }
+.pv-brand-sub { font-family: var(--pv-font-mono); font-size: 9.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--pv-teal-300); }
+
+/* site navigation pills (Analyse · Story · Dashboard) */
+.pv-nav { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(168, 219, 230, .08); border: 1px solid rgba(168, 219, 230, .14); }
+.pv-nav a {
+  font-family: var(--pv-font-sans); font-size: 12.5px; font-weight: 600; color: #c9dde3; text-decoration: none;
+  padding: 6px 13px; border-radius: 999px; transition: background .15s, color .15s; white-space: nowrap;
+}
+.pv-nav a:hover { color: #fff; background: rgba(168, 219, 230, .1); }
+.pv-nav a.on { background: #eef7f9; color: var(--pv-navy-800); }
+.pv-nav.light { background: #fff; border-color: var(--pv-line); box-shadow: var(--pv-shadow); }
+.pv-nav.light a { color: var(--pv-ink-2); }
+.pv-nav.light a:hover { background: var(--pv-sand); color: var(--pv-ink); }
+.pv-nav.light a.on { background: var(--pv-navy-800); color: #fff; }
+
+/* pill buttons */
+.pv-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px;
+  border-radius: 999px; border: 1px solid transparent; cursor: pointer; text-decoration: none;
+  font-family: var(--pv-font-sans); font-size: 13.5px; font-weight: 600; transition: transform .15s, background .15s, box-shadow .15s;
+}
+.pv-btn:hover { transform: translateY(-1px); }
+.pv-btn-primary { background: var(--pv-grad); color: var(--pv-navy-900); box-shadow: 0 8px 24px rgba(110, 231, 183, .25); }
+.pv-btn-dark { background: var(--pv-navy-800); color: #fff; }
+.pv-btn-dark:hover { background: var(--pv-navy-700); }
+.pv-btn-glass { background: rgba(255, 255, 255, .08); color: #eaf6f8; border-color: rgba(168, 219, 230, .22); backdrop-filter: blur(10px); }
+.pv-btn-glass:hover { background: rgba(255, 255, 255, .14); }
+.pv-btn-white { background: #fff; color: var(--pv-ink); box-shadow: var(--pv-shadow); }
+.pv-btn-white:hover { background: #fafafa; }
+
+/* language toggle */
+.pv-lang { display: inline-flex; border-radius: 999px; padding: 3px; background: rgba(168, 219, 230, .08); border: 1px solid rgba(168, 219, 230, .16); }
+.pv-lang button { border: 0; background: transparent; color: #a8c4cc; font: 600 11px var(--pv-font-mono); letter-spacing: .14em; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.pv-lang button.on { background: #eef7f9; color: var(--pv-navy-800); }
+.pv-lang.light { background: #fff; border-color: var(--pv-line); }
+.pv-lang.light button { color: var(--pv-ink-3); }
+.pv-lang.light button.on { background: var(--pv-navy-800); color: #fff; }
+
+/* wave motif */
+.pv-waves { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.pv-waves path { animation: pvWave 14s ease-in-out infinite alternate; }
+.pv-waves path:nth-child(2) { animation-duration: 18s; animation-delay: -4s; }
+@keyframes pvWave { from { transform: translateX(-2%); } to { transform: translateX(2%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-waves path { animation: none; }
+  * { scroll-behavior: auto !important; }
+}

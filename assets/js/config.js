@@ -8,5 +8,5 @@
  */
 window.PV_CONFIG = {
   agolAppId: '',
-  portalUrl: 'E7YphysTyoL0nWm5',
+  portalUrl: 'https://www.arcgis.com',
 };

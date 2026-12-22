@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLANVERSE AI — Dashboard</title>
+<meta name="description" content="PLANVERSE AI dashboard: sustainability score, indicators, AHP weights, land-cover change and AI-optimized recommendations for a development site.">
+<meta name="theme-color" content="#0b2530">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Newsreader:ital,wght@0,400;1,400&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://js.arcgis.com/4.32/esri/themes/light/main.css">
+<link rel="stylesheet" href="assets/css/atlas.css?v=32">
+<link rel="stylesheet" href="assets/css/dashboard.css?v=32">
+</head>
+<body class="dash">
+<header class="d-head">
+  <div class="d-top">
+    <a class="pv-brand" href="story.html">
+      <span class="pv-logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="pvg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#7dd3fc"/></linearGradient></defs><path d="M3 8.5 12 4l9 4.5-9 4.5z" fill="url(#pvg)"/><path d="M3 12.5l9 4.5 9-4.5" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="M3 16.2l9 4.5 9-4.5" stroke="#3ea2bc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg></span>
+      <span><span class="pv-brand-name">PLANVERSE AI</span><br><span class="pv-brand-sub">Dashboard</span></span>
+    </a>
+    <div class="sp"></div>
+    <nav class="pv-nav" aria-label="Site"><a href="index.html">Analysis</a><a href="story.html">Story</a><a href="dashboard.html" class="on">Dashboard</a></nav>
+    <div class="pv-lang" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="ms">BM</button></div>
+  </div>
+  <div class="d-title">
+    <div>
+      <div class="pv-kicker" id="d-kicker">Site sustainability dashboard</div>
+      <h1 id="d-project">—</h1>
+      <div class="meta" id="d-meta"></div>
+    </div>
+    <div class="sp"></div>
+    <div class="d-actions">
+      <div class="d-src" role="group" aria-label="Data"><button data-src="sample" id="src-sample">Case study</button><button data-src="last" id="src-last">My last run</button></div>
+      <a class="pv-btn pv-btn-glass" href="index.html" id="d-open">Open in tool</a>
+      <button class="pv-btn pv-btn-primary" id="d-print">Print / PDF</button>
+    </div>
+  </div>
+  <svg class="pv-waves" viewBox="0 0 1200 120" preserveAspectRatio="none" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:110px" aria-hidden="true"><path d="M0 60 C 200 20 400 100 600 60 S 1000 20 1200 60 V120 H0Z" fill="rgba(31,134,163,.22)"/><path d="M0 85 C 250 55 450 115 700 85 S 1050 55 1200 90 V120 H0Z" fill="rgba(110,231,183,.08)"/></svg>
+</header>
+
+<main class="d-wrap">
+  <section class="d-kpis" id="d-kpis"></section>
+  <section class="d-grid">
+    <article class="d-card span-8">
+      <div class="d-row-head">
+        <div><h3 id="t-map">Map</h3><div class="sub" id="t-map-sub">—</div></div>
+        <div class="seg" id="map-seg" role="tablist"></div>
+      </div>
+      <div id="d-map"></div>
+      <div class="d-legend" id="map-legend"></div>
+    </article>
+    <article class="d-card span-4" id="c-journey"></article>
+    <article class="d-card span-7" id="c-ind"></article>
+    <article class="d-card span-5" id="c-comp"></article>
+    <article class="d-card span-4" id="c-ahp"></article>
+    <article class="d-card span-4" id="c-suit"></article>
+    <article class="d-card span-4" id="c-contrib"></article>
+    <article class="d-card span-12" id="c-recs"></article>
+    <article class="d-card span-6" id="c-why"></article>
+    <article class="d-card span-6" id="c-nbs"></article>
+    <article class="d-card span-12" id="c-data"></article>
+  </section>
+  <footer class="d-foot" id="d-foot"></footer>
+</main>
+<div class="pv-tip" id="pv-tip"></div>
+
+<script src="https://js.arcgis.com/4.32/"></script>
+<script src="assets/js/snapshot.js?v=32"></script>
+<script src="assets/js/dashboard.js?v=32"></script>
+</body>
+</html>

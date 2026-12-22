@@ -53,31 +53,52 @@
     }
     return pts;
   }
+  // Buffer ring = points OUTSIDE the AOI within radiusM of its boundary.
+  // (The PHP version used a circle around the centroid minus the AOI area,
+  // which went negative when the AOI was larger than the circle.)
+  function distToAoiM(la, lo, aoi) {
+    const k = mLng(la) / mLat;
+    let best = Infinity;
+    for (const ring of aoi.rings) {
+      for (let i = 1; i < ring.length; i++) {
+        const a = ring[i - 1], b = ring[i];
+        const ax = (a.lng - lo) * k, ay = a.lat - la, bx = (b.lng - lo) * k, by = b.lat - la;
+        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+        const t = L > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+        const d = Math.hypot(ax + t * dx, ay + t * dy);
+        if (d < best) best = d;
+      }
+    }
+    return best * mLat;
+  }
+  function inBuffer(la, lo, aoi, radiusM) {
+    return !pipRings(lo, la, aoi.rings) && distToAoiM(la, lo, aoi) <= radiusM;
+  }
   function ringGrid(aoi, radiusM, stepM) {
-    const [, s, , n] = aoi.bbox;
+    const [w, s, e, n] = aoi.bbox;
     const latStep = stepM / mLat, lngStep = stepM / mLng((s + n) / 2);
-    const cx = aoi.centroid.lat, cy = aoi.centroid.lng;
-    const rLat = radiusM / mLat, rLng = radiusM / mLng(cx);
+    const padLat = radiusM / mLat, padLng = radiusM / mLng((s + n) / 2);
     const pts = [];
-    for (let la = cx - rLat; la < cx + rLat; la += latStep) {
-      for (let lo = cy - rLng; lo < cy + rLng; lo += lngStep) {
-        if (pipRings(lo, la, aoi.rings)) continue;
-        if (Math.abs(la - cx) > rLat || Math.abs(lo - cy) > rLng) continue;
-        const d = Math.hypot((la - cx) * mLat, (lo - cy) * mLat * Math.cos(cx * DEG));
-        if (d > radiusM) continue;
-        pts.push([la, lo]);
+    for (let la = s - padLat + latStep / 2; la < n + padLat; la += latStep) {
+      for (let lo = w - padLng + lngStep / 2; lo < e + padLng; lo += lngStep) {
+        if (inBuffer(la, lo, aoi, radiusM)) pts.push([la, lo]);
       }
     }
     return pts;
+  }
+  /** Buffer ring area (km²) from a 25 m sample grid. */
+  const ringAreaCache = new Map();
+  function ringAreaKm2(aoi, radiusM) {
+    const key = JSON.stringify(aoi.bbox) + '|' + radiusM + '|' + aoi.area_ha;
+    if (!ringAreaCache.has(key)) ringAreaCache.set(key, ringGrid(aoi, radiusM, 25).length * 625 / 1e6);
+    return ringAreaCache.get(key);
   }
 
   /** Raster window bbox that covers the AOI and a circle of radius R. */
   function windowBBox(aoi, radiusM) {
     const [w, s, e, n] = aoi.bbox;
-    const cx = aoi.centroid.lat, cy = aoi.centroid.lng;
-    const padLat = (radiusM + 120) / mLat, padLng = (radiusM + 120) / mLng(cx);
-    const m = 150 / mLat;
-    return [Math.min(w - m, cy - padLng), Math.min(s - m, cx - padLat), Math.max(e + m, cy + padLng), Math.max(n + m, cx + padLat)];
+    const padLat = (radiusM + 150) / mLat, padLng = (radiusM + 150) / mLng((s + n) / 2);
+    return [w - padLng, s - padLat, e + padLng, n + padLat];
   }
 
   function lcSample(raster, la, lo) {
@@ -153,7 +174,7 @@
     }
     if (!nS) return { status: 'error', error: 'No population samples in context ring' };
     const p = total * (stepM * stepM) / pop.pixelAreaM2;
-    const ringKm2 = Math.PI * (radiusM / 1000) ** 2 - aoi.area_ha / 100;
+    const ringKm2 = ringAreaKm2(aoi, radiusM);
     return { status: 'ok', population: r2(p, 0), density_km2: r2(p / Math.max(0.001, ringKm2), 0), ring_area_km2: r2(ringKm2, 3), n_samples: nS, product: P.Population.product };
   }
 
@@ -612,15 +633,14 @@
     },
     transport(aoi, ring, radius) {
       if (!ring || ring.status !== 'ok') return { status: 'error', error: (ring && ring.error) || 'ring fetch failed' };
-      const cx = aoi.centroid.lat, cy = aoi.centroid.lng;
-      const inRing = (la, lo) => Math.hypot((la - cx) * mLat, (lo - cy) * mLat * Math.cos(cx * DEG)) <= radius;
+      const inRing = (la, lo) => inBuffer(la, lo, aoi, radius);
       let len = 0;
       for (const seg of ring.roads || []) for (let i = 1; i < seg.length; i++) {
         const a = seg[i - 1], b = seg[i];
         if (inRing((a.lat + b.lat) / 2, (a.lon + b.lon) / 2)) len += haversine(a.lat, a.lon, b.lat, b.lon);
       }
       const stops = [...(ring.bus_stops || []), ...(ring.rail_stops || [])].filter(st => inRing(st.lat, st.lng)).length;
-      const km2 = Math.max(0.001, Math.PI * (radius / 1000) ** 2 - aoi.area_ha / 100);
+      const km2 = Math.max(0.001, ringAreaKm2(aoi, radius));
       return { status: 'ok', road_density_km_km2: r2(len / 1000 / km2, 1), road_length_km: r2(len / 1000, 2), transit_stops: stops, transit_stops_per_km2: r2(stops / km2, 1), source: 'OSM Overpass (live vectors, ring query)' };
     },
   };

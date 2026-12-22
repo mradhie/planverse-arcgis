@@ -459,6 +459,7 @@ const UI = (() => {
           <button id="btn-export-excel" class="btn btn-ghost">⬇ EXPORT EXCEL (.xlsx)</button>
           <button id="btn-export-pdf" class="btn btn-accent">⬇ EXPORT PDF</button>
           <button id="btn-export-geojson" class="btn btn-ghost" title="Download the analysis grid + AOI summary as GeoJSON (add to ArcGIS Online / Pro)">⬇ GeoJSON</button>
+          <a href="dashboard.html?src=last" class="btn btn-ghost" style="text-decoration:none" title="Open this analysis in the PLANVERSE dashboard">📊 DASHBOARD</a>
           <button id="btn-publish-agol" class="btn btn-accent" title="Publish the grid + summary as hosted feature layers in your ArcGIS Online account">☁ PUBLISH TO ARCGIS ONLINE</button>
         </div>
         <div id="agol-status" class="hint hidden" style="margin-top:-4px"></div>
