@@ -55,8 +55,49 @@
     return (snap.state0.buffer_cells || []).map(([id, lat, lng, k, elev, slope, transit]) => ({ id, lat, lng, cur: C[k], elev, slope, transit }));
   }
 
+  /* ---------- run history (IndexedDB, this browser) ----------
+   * Every finished run is kept, so the Dashboard can show any site analysed
+   * before. Same site + same proposal = one entry (a re-run replaces it). */
+  function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+  function runId(snap) {
+    if (snap.id) return snap.id;
+    const b = (snap.aoi && snap.aoi.bbox || []).map(v => (+v).toFixed(4)).join(',');
+    return 'r' + hash((snap.project || '') + '|' + b + '|' + JSON.stringify(snap.dev || {}));
+  }
+  function meta(snap) {
+    const P = (snap.mcda || {}).planverse || {}, c = (snap.aoi || {}).centroid || {};
+    return { id: snap.id, project: snap.project, created: snap.created, area_ha: (snap.aoi || {}).area_ha, lat: c.lat, lng: c.lng,
+      type: (snap.dev || {}).project_type || null, units: (snap.dev || {}).housing_units || null,
+      s0: P.current_site_suitability ?? null, s1: P.predicted_post_development_sustainability ?? null, s2: P.optimized_sustainability ?? null,
+      impact: P.development_impact ?? null, compliance: P.planning_compliance || null };
+  }
+  let dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      if (!root.indexedDB) return rej(new Error('IndexedDB not available'));
+      const q = root.indexedDB.open('planverse', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('runs', { keyPath: 'id' });
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    });
+    return dbp;
+  }
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('runs', mode), st = t.objectStore('runs'); const out = fn(st); t.oncomplete = () => res(out && 'result' in out ? out.result : out); t.onerror = () => rej(t.error); }); };
+  const runs = {
+    async put(snap) { if (!snap || !snap.mcda) return null; snap.id = runId(snap); await tx('readwrite', st => st.put({ id: snap.id, meta: meta(snap), snap })); return snap.id; },
+    async get(id) { const rec = await tx('readonly', st => st.get(id)); return rec ? rec.snap : null; },
+    async remove(id) { await tx('readwrite', st => st.delete(id)); },
+    async list() {
+      try { const last = load(); if (last && last.mcda) { last.id = runId(last); const have = await tx('readonly', st => st.getKey(last.id)); if (!have) await runs.put(last); } } catch (e) {}
+      const all = await tx('readonly', st => st.getAll());
+      return (all || []).map(r => r.meta).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    },
+  };
+
   function save(snap) {
     if (!snap) return false;
+    snap.id = runId(snap);
+    runs.put(snap).catch(e => console.warn('[snapshot] history not saved', e));
     try { localStorage.setItem(KEY, JSON.stringify(snap)); return true; } catch (e) {
       try { // too big: keep everything except the buffer cells
         const s = { ...snap, state0: { ...snap.state0, buffer_cells: [] } };
@@ -66,5 +107,5 @@
   }
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
 
-  root.PVSnapshot = { KEY, CLASSES, build, cells, bufferCells, save, load };
+  root.PVSnapshot = { KEY, CLASSES, build, cells, bufferCells, save, load, runs, runId, meta };
 })(typeof window !== 'undefined' ? window : globalThis);

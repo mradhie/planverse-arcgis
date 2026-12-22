@@ -1,0 +1,6 @@
+{
+  "_note": "Shared case studies shown in the Dashboard for every visitor. Export a run from the Dashboard (Export .json), put the file in assets/data/, and add a line here.",
+  "runs": [
+    { "file": "sample.json", "title": "Putrajaya Presint 16 — Residential Proposal" }
+  ]
+}

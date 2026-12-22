@@ -649,7 +649,7 @@ const PVMap = (() => {
       if (!gs.length) return;
       let ext = gs[0].geometry.extent.clone();
       gs.slice(1).forEach(g => { ext = ext.union(g.geometry.extent); });
-      view.goTo(ext.expand(1.35), { duration: 900 }).catch(() => {});
+      view.goTo(ext.expand(1.6), { duration: 900 }).catch(() => {});
     });
   }
   function flyTo(lat, lng, bbox, zoom = 15) {

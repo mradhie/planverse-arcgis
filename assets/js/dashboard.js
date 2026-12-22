@@ -26,19 +26,36 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (id) => document.getElementById(id);
 
-  let snap = null, src = 'sample';
+  let snap = null, curKey = null, catalog = [];
   let M = null, map = null, view = null, cellsLayer = null, aoiLayer = null, lv = null;
   let mode = 'dev', filterClass = null;
 
   // ------------------------------------------------------------ data
-  async function load(which) {
-    if (which === 'last') {
-      const s = PVSnapshot.load();
-      if (s && s.mcda) return s;
-    }
-    const r = await fetch('assets/data/sample.json', { cache: 'no-cache' });
-    return r.json();
+  /* Catalog = shared case studies (assets/data/gallery.json, seen by everyone)
+   * + every run made in this browser (IndexedDB history). Key: case:<file> | run:<id> */
+  async function buildCatalog() {
+    let cases = [{ file: 'sample.json' }];
+    try { const g = await (await fetch('assets/data/gallery.json', { cache: 'no-cache' })).json(); if (Array.isArray(g.runs) && g.runs.length) cases = g.runs; } catch (e) {}
+    const out = [];
+    await Promise.all(cases.map(async (c, i) => {
+      try { const sn = await (await fetch('assets/data/' + c.file, { cache: 'no-cache' })).json(); if (sn && sn.mcda) out[i] = { key: 'case:' + c.file, kind: 'case', file: c.file, title: c.title || sn.project, meta: PVSnapshot.meta(sn), snap: sn }; } catch (e) { console.warn('[gallery]', c.file, e); }
+    }));
+    let mine = [];
+    try { mine = await PVSnapshot.runs.list(); } catch (e) { console.warn('[history]', e); }
+    catalog = out.filter(Boolean).concat(mine.map(m => ({ key: 'run:' + m.id, kind: 'run', id: m.id, title: m.project, meta: m })));
   }
+  async function load(key) {
+    const e = catalog.find(c => c.key === key) || catalog[0];
+    if (!e) throw new Error('no data');
+    curKey = e.key;
+    if (e.kind === 'case') return e.snap;
+    const sn = await PVSnapshot.runs.get(e.id);
+    if (sn && sn.mcda) return sn;
+    curKey = catalog[0].key; return catalog[0].snap;
+  }
+  const curEntry = () => catalog.find(c => c.key === curKey) || {};
+  const fmtDate = (d) => { try { return new Date(d).toLocaleDateString(lang === 'ms' ? 'ms-MY' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
+  function toast(msg) { const t = document.createElement('div'); t.className = 'd-toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
   const counts = (cells, key) => cells.reduce((m, c) => { m[c[key]] = (m[c[key]] || 0) + 1; return m; }, {});
   const suitClass = (v) => SUIT.findIndex(([a, b]) => v >= a && v < b);
 
@@ -48,12 +65,9 @@
     const s0 = snap.state0, cells = PVSnapshot.cells(snap);
     document.documentElement.lang = lang;
     document.querySelectorAll('.pv-lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
-    $('src-sample').textContent = L('Case study', 'Kajian kes');
-    $('src-last').textContent = L('My last run', 'Analisis terakhir saya');
-    $('src-last').disabled = !(PVSnapshot.load() || {}).mcda;
-    document.querySelectorAll('.d-src button').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+    renderPicker(); renderSites();
     $('d-open').textContent = L('Open in tool', 'Buka dalam alat');
-    $('d-open').href = src === 'sample' ? 'index.html?site=sample' : 'index.html';
+    $('d-open').href = curEntry().file === 'sample.json' ? 'index.html?site=sample' : 'index.html';
     $('d-print').textContent = L('Print / PDF', 'Cetak / PDF');
     $('d-kicker').textContent = L('Site sustainability dashboard', 'Papan pemuka kelestarian tapak');
     $('d-project').textContent = snap.project;
@@ -210,6 +224,53 @@
     el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { filterClass = filterClass === b.dataset.cls ? null : b.dataset.cls; render(); applyMode(); }));
   }
 
+  // ------------------------------------------------------------ site picker + all sites
+  function optLabel(c) { const m = c.meta || {}; return `${c.title || m.project || 'Run'} · ${m.s1 ?? '—'}/100${c.kind === 'run' ? ' · ' + fmtDate(m.created) : ''}`; }
+  function renderPicker() {
+    $('d-pick-lbl').textContent = L('Site', 'Tapak');
+    $('d-import').textContent = L('Import', 'Import'); $('d-export').textContent = L('Export', 'Eksport'); $('d-del').textContent = L('Remove', 'Buang');
+    $('d-import').title = L('Import a run (.json)', 'Import analisis (.json)'); $('d-export').title = L('Download this run as .json', 'Muat turun analisis ini (.json)');
+    const grp = (kind, label) => { const items = catalog.filter(c => c.kind === kind); return items.length ? `<optgroup label="${esc(label)}">${items.map(c => `<option value="${esc(c.key)}"${c.key === curKey ? ' selected' : ''}>${esc(optLabel(c))}</option>`).join('')}</optgroup>` : ''; };
+    $('d-run').innerHTML = grp('case', L('Case studies', 'Kajian kes')) + grp('run', L('My runs (this browser)', 'Analisis saya (pelayar ini)'));
+    $('d-del').hidden = curEntry().kind !== 'run';
+  }
+  function renderSites() {
+    const el = $('c-sites'); if (!el) return;
+    const n = catalog.length, mine = catalog.filter(c => c.kind === 'run').length;
+    el.innerHTML = `<h3>${L('All sites', 'Semua tapak')}</h3><div class="sub">${L(`${n} site${n === 1 ? '' : 's'} analysed — click one to open it here`, `${n} tapak dianalisis — klik untuk membukanya di sini`)}</div>
+      <div class="sites-wrap"><div style="overflow-x:auto"><table class="sites-table"><thead><tr><th>${L('Site', 'Tapak')}</th><th>${L('Area', 'Luas')}</th><th style="text-align:right">${L('Current', 'Semasa')}</th><th style="text-align:right">${L('Proposed', 'Cadangan')}</th><th style="text-align:right">${L('AI optimized', 'Optimum AI')}</th><th>${L('Statutory', 'Statutori')}</th></tr></thead><tbody>
+      ${catalog.map(c => { const m = c.meta || {}; return `<tr data-key="${esc(c.key)}" class="${c.key === curKey ? 'on' : ''}"><td><b>${esc(c.title || m.project)}</b><span class="src-tag ${c.kind === 'run' ? 'mine' : ''}">${c.kind === 'run' ? L('MY RUN', 'SAYA') : L('CASE STUDY', 'KAJIAN KES')}</span><small>${m.lat != null ? (+m.lat).toFixed(4) + '°, ' + (+m.lng).toFixed(4) + '°' : ''}${m.type ? ' · ' + esc(m.type) : ''}${m.units ? ' · ' + nf(m.units) + ' ' + L('units', 'unit') : ''} · ${fmtDate(m.created)}</small></td><td class="num" style="text-align:left">${nf(m.area_ha, 1)} ha</td><td class="num">${m.s0 ?? '—'}</td><td class="num"><b>${m.s1 ?? '—'}</b></td><td class="num">${m.s2 ?? '—'}</td><td>${esc(m.compliance || '—')}</td></tr>`; }).join('')}
+      </tbody></table></div><div class="sites-map" id="sites-map"></div></div>
+      <div class="note">${L(`Case studies are shared with every visitor. “My run” entries (${mine}) are kept in this browser only — use Export to share one, or Import to open a run someone sent you.`, `Kajian kes dikongsi dengan semua pengunjung. Entri “Saya” (${mine}) disimpan dalam pelayar ini sahaja — guna Eksport untuk berkongsi, atau Import untuk membuka analisis yang dihantar kepada anda.`)}</div>`;
+    el.querySelectorAll('tr[data-key]').forEach(tr => tr.addEventListener('click', () => choose(tr.dataset.key)));
+    drawSitesMap();
+  }
+  let sitesView = null, sitesLayer = null;
+  async function drawSitesMap() {
+    if (!M) return;
+    const box = $('sites-map'); if (!box) return;
+    if (sitesView) { sitesView.container = null; sitesView.destroy(); sitesView = null; }
+    sitesLayer = new M.GraphicsLayer();
+    const pts = catalog.filter(c => c.meta && c.meta.lat != null);
+    pts.forEach(c => sitesLayer.add(new M.Graphic({ geometry: { type: 'point', longitude: +c.meta.lng, latitude: +c.meta.lat }, attributes: { key: c.key },
+      symbol: { type: 'simple-marker', size: c.key === curKey ? 16 : 11, color: c.kind === 'run' ? [244, 114, 48, 1] : [31, 134, 163, 1], outline: { color: [255, 255, 255, 1], width: 2 } } })));
+    sitesView = new M.MapView({ container: box, map: new M.Map({ basemap: new M.Basemap({ baseLayers: [new M.TileLayer({ url: AGS + 'Canvas/World_Light_Gray_Base/MapServer' })] }), layers: [sitesLayer] }), ui: { components: ['zoom'] }, constraints: { snapToZoom: false } });
+    await sitesView.when();
+    if (pts.length === 1) sitesView.goTo({ center: [+pts[0].meta.lng, +pts[0].meta.lat], zoom: 11 }, { animate: false }).catch(() => {});
+    else if (pts.length) { const xs = pts.map(c => +c.meta.lng), ys = pts.map(c => +c.meta.lat), pad = Math.max(0.15, (Math.max(...xs) - Math.min(...xs)) * 0.25, (Math.max(...ys) - Math.min(...ys)) * 0.25); sitesView.goTo(new M.Extent({ xmin: Math.min(...xs) - pad, ymin: Math.min(...ys) - pad, xmax: Math.max(...xs) + pad, ymax: Math.max(...ys) + pad, spatialReference: { wkid: 4326 } }), { animate: false }).catch(() => {}); }
+    sitesView.on('click', async (e) => { const h = await sitesView.hitTest(e); const g = h.results.find(x => x.graphic && x.graphic.layer === sitesLayer); if (g) choose(g.graphic.attributes.key); });
+  }
+  async function choose(key) {
+    if (key === curKey) return;
+    snap = await load(key);
+    const u = new URL(location.href); u.searchParams.delete('src'); u.searchParams.delete('run'); u.searchParams.delete('case');
+    const e = curEntry(); if (e.kind === 'run') u.searchParams.set('run', e.id); else if (e.file !== 'sample.json') u.searchParams.set('case', e.file);
+    history.replaceState(null, '', u);
+    filterClass = null;
+    render(); if (view) buildLayers();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   // ------------------------------------------------------------ map
   function amd(names) { return new Promise((res, rej) => window.require(names.map(n => 'esri/' + n), (...m) => res(m), rej)); }
   async function initMap() {
@@ -289,16 +350,29 @@
       try { localStorage.setItem('pv_lang', lang); } catch (e) {}
       render(); if (cellsLayer) buildLayers();
     }));
-    document.querySelectorAll('.d-src button').forEach(b => b.addEventListener('click', async () => {
-      if (b.disabled || b.dataset.src === src) return;
-      src = b.dataset.src;
-      const u = new URL(location.href);
-      if (src === 'last') u.searchParams.set('src', 'last'); else u.searchParams.delete('src');
-      history.replaceState(null, '', u);
-      snap = await load(src);
-      filterClass = null;
-      render(); if (view) buildLayers();
-    }));
+    $('d-run').addEventListener('change', (e) => choose(e.target.value));
+    $('d-import').addEventListener('click', () => $('d-file').click());
+    $('d-file').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try {
+        const sn = JSON.parse(await f.text());
+        if (!sn || !sn.mcda || !sn.state0 || !Array.isArray(sn.state0.cells)) throw new Error(L('not a PLANVERSE run file', 'bukan fail analisis PLANVERSE'));
+        const id = await PVSnapshot.runs.put(sn);
+        await buildCatalog(); curKey = null; await choose('run:' + id);
+        toast(L('Imported: ', 'Diimport: ') + sn.project);
+      } catch (err) { alert(L('Could not import: ', 'Gagal import: ') + err.message); }
+    });
+    $('d-export').addEventListener('click', () => {
+      const name = String(snap.project || 'planverse-run').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'planverse-run';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(snap)], { type: 'application/json' })); a.download = name + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+    $('d-del').addEventListener('click', async () => {
+      const e = curEntry(); if (e.kind !== 'run') return;
+      if (!confirm(L('Remove this run from this browser?', 'Buang analisis ini daripada pelayar ini?') + '\n' + e.title)) return;
+      await PVSnapshot.runs.remove(e.id);
+      try { const last = PVSnapshot.load(); if (last && PVSnapshot.runId(last) === e.id) localStorage.removeItem(PVSnapshot.KEY); } catch (er) {}
+      await buildCatalog(); curKey = null; await choose(catalog[0].key);
+    });
     $('d-print').addEventListener('click', () => window.print());
     const tip = $('pv-tip');
     document.addEventListener('pointermove', (e) => {
@@ -312,11 +386,16 @@
   }
 
   async function boot() {
-    src = new URLSearchParams(location.search).get('src') === 'last' && (PVSnapshot.load() || {}).mcda ? 'last' : 'sample';
-    snap = await load(src);
+    await buildCatalog();
+    const q = new URLSearchParams(location.search);
+    let key = catalog[0] && catalog[0].key;
+    if (q.get('run') && catalog.some(c => c.key === 'run:' + q.get('run'))) key = 'run:' + q.get('run');
+    else if (q.get('case') && catalog.some(c => c.key === 'case:' + q.get('case'))) key = 'case:' + q.get('case');
+    else if (q.get('src') === 'last') { const mine = catalog.filter(c => c.kind === 'run'); if (mine.length) key = mine[0].key; }
+    snap = await load(key);
     wire();
     render();
-    try { await initMap(); } catch (e) { console.error('[dashboard map]', e); $('d-map').innerHTML = `<div class="empty">Map could not load: ${esc(e.message)}</div>`; }
+    try { await initMap(); drawSitesMap(); } catch (e) { console.error('[dashboard map]', e); $('d-map').innerHTML = `<div class="empty">Map could not load: ${esc(e.message)}</div>`; }
   }
   window.PVDash = { get view() { return view; }, get layer() { return cellsLayer; }, get layerView() { return lv; } };
   boot().catch(e => { console.error(e); $('d-project').textContent = 'Could not load data: ' + e.message; });
